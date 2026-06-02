@@ -1,0 +1,1224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>HW Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  :root {
+    --bg: #000000;
+    --surface: #0a0a0a;
+    --surface2: #111111;
+    --surface3: #1a1a1a;
+    --border: #222222;
+    --blue: #0a84ff;
+    --blue-dim: rgba(10,132,255,0.15);
+    --blue-glow: rgba(10,132,255,0.4);
+    --green: #30d158;
+    --yellow: #ffd60a;
+    --red: #ff453a;
+    --text: #f5f5f7;
+    --text2: #8e8e93;
+    --text3: #3a3a3c;
+    --mono: 'Space Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+    --radius: 14px;
+    --radius-sm: 8px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    height: 100%;
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ── APP SHELL ── */
+  #app {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    height: 100vh;
+  }
+
+  /* ── HEADER ── */
+  header {
+    padding: 52px 20px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    position: relative;
+    z-index: 10;
+  }
+  .app-title {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    color: var(--blue);
+    text-transform: uppercase;
+  }
+  .date-pill {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text2);
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    padding: 4px 10px;
+    border-radius: 20px;
+    letter-spacing: 0.05em;
+  }
+
+  /* ── TAB BAR ── */
+  .tab-bar {
+    display: flex;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 4px;
+  }
+  .tab-btn {
+    flex: 1;
+    padding: 10px 0;
+    background: none;
+    border: none;
+    color: var(--text2);
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.03em;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    transition: color 0.2s;
+    position: relative;
+  }
+  .tab-btn .tab-icon { font-size: 16px; }
+  .tab-btn.active { color: var(--blue); }
+  .tab-btn.active::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 20%;
+    right: 20%;
+    height: 2px;
+    background: var(--blue);
+    border-radius: 2px 2px 0 0;
+  }
+  .tab-badge {
+    position: absolute;
+    top: 6px;
+    right: calc(50% - 14px);
+    background: var(--red);
+    color: #fff;
+    font-size: 9px;
+    font-weight: 700;
+    min-width: 15px;
+    height: 15px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 3px;
+    font-family: var(--mono);
+  }
+  .tab-badge:empty { display: none; }
+
+  /* ── CONTENT AREA ── */
+  .content {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    scroll-behavior: smooth;
+    background: var(--bg);
+  }
+  .tab-panel { display: none; padding-bottom: 20px; }
+  .tab-panel.active { display: block; }
+
+  /* ── TIMETABLE ── */
+  .timetable-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 16px 0 0;
+  }
+  .timetable-scroll { padding: 0 16px; }
+  .timetable {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 3px;
+    min-width: 380px;
+  }
+  .timetable th {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: var(--text2);
+    padding: 6px 4px;
+    text-align: center;
+  }
+  .timetable th.today-col {
+    color: var(--blue);
+  }
+  .timetable .period-num {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--text3);
+    text-align: center;
+    padding: 4px 2px;
+    min-width: 20px;
+  }
+  .subject-cell {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 7px 5px;
+    text-align: center;
+    cursor: pointer;
+    font-size: 9px;
+    font-weight: 500;
+    color: var(--text2);
+    min-width: 58px;
+    min-height: 38px;
+    vertical-align: middle;
+    transition: background 0.15s, border-color 0.15s, transform 0.1s;
+    user-select: none;
+    position: relative;
+    line-height: 1.3;
+  }
+  .subject-cell:active { transform: scale(0.94); background: var(--surface3); }
+  .subject-cell.today-col {
+    border-color: rgba(10,132,255,0.3);
+    background: rgba(10,132,255,0.05);
+  }
+  .subject-cell .cell-subject { font-size: 9px; font-weight: 600; color: var(--text); }
+  .subject-cell .cell-dot {
+    width: 5px; height: 5px;
+    border-radius: 50%;
+    display: inline-block;
+    margin-top: 3px;
+    background: var(--text3);
+  }
+  .subject-cell .cell-dot.green { background: var(--green); }
+  .subject-cell .cell-dot.yellow { background: var(--yellow); }
+  .subject-cell .cell-dot.red { background: var(--red); }
+
+  /* Timetable edit hint */
+  .timetable-hint {
+    text-align: center;
+    font-size: 11px;
+    color: var(--text3);
+    padding: 8px 16px 4px;
+    font-family: var(--mono);
+    letter-spacing: 0.04em;
+  }
+
+  /* ── SECTION LABEL ── */
+  .section-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    color: var(--text2);
+    text-transform: uppercase;
+    padding: 16px 16px 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  /* ── HOMEWORK CARDS ── */
+  .hw-list { padding: 0 12px; display: flex; flex-direction: column; gap: 8px; }
+  .hw-empty {
+    text-align: center;
+    padding: 32px 20px;
+    color: var(--text3);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.05em;
+  }
+  .hw-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    transition: opacity 0.3s, border-color 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+  .hw-card::before {
+    content: '';
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 3px;
+    border-radius: 2px 0 0 2px;
+    background: var(--text3);
+    transition: background 0.3s;
+  }
+  .hw-card.status-green::before { background: var(--green); }
+  .hw-card.status-yellow::before { background: var(--yellow); }
+  .hw-card.status-red::before { background: var(--red); }
+  .hw-card.done { opacity: 0.4; }
+  .hw-card.done .hw-title { text-decoration: line-through; }
+
+  .hw-check {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-top: 1px;
+    transition: background 0.2s, border-color 0.2s;
+  }
+  .hw-check.checked { background: var(--green); border-color: var(--green); }
+  .hw-check .check-icon { font-size: 11px; color: #000; display: none; }
+  .hw-check.checked .check-icon { display: block; }
+
+  .hw-body { flex: 1; min-width: 0; }
+  .hw-subject {
+    font-family: var(--mono);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    color: var(--blue);
+    text-transform: uppercase;
+    margin-bottom: 3px;
+  }
+  .hw-title { font-size: 14px; font-weight: 500; color: var(--text); margin-bottom: 5px; line-height: 1.3; }
+  .hw-meta { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .hw-due {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text2);
+  }
+  .hw-status-pill {
+    font-family: var(--mono);
+    font-size: 9px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 10px;
+    letter-spacing: 0.06em;
+  }
+  .hw-status-pill.green { background: rgba(48,209,88,0.15); color: var(--green); }
+  .hw-status-pill.yellow { background: rgba(255,214,10,0.15); color: var(--yellow); }
+  .hw-status-pill.red { background: rgba(255,69,58,0.15); color: var(--red); }
+  .hw-status-pill.done { background: var(--surface3); color: var(--text3); }
+
+  .hw-actions { display: flex; flex-direction: column; gap: 6px; }
+  .hw-del-btn {
+    background: none;
+    border: none;
+    color: var(--text3);
+    font-size: 16px;
+    cursor: pointer;
+    padding: 2px;
+    line-height: 1;
+    transition: color 0.2s;
+  }
+  .hw-del-btn:active { color: var(--red); }
+
+  /* ── MODAL ── */
+  .modal-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 100;
+    display: flex;
+    align-items: flex-end;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s;
+  }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius) var(--radius) 0 0;
+    width: 100%;
+    padding: 20px 20px 40px;
+    transform: translateY(100%);
+    transition: transform 0.35s cubic-bezier(0.32,0.72,0,1);
+  }
+  .modal-overlay.open .modal { transform: translateY(0); }
+  .modal-handle {
+    width: 36px; height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    margin: 0 auto 18px;
+  }
+  .modal-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    color: var(--blue);
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .modal-subtitle {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--text);
+    margin-bottom: 20px;
+  }
+  .form-group { margin-bottom: 14px; }
+  .form-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    color: var(--text2);
+    text-transform: uppercase;
+    display: block;
+    margin-bottom: 6px;
+  }
+  .form-input, .form-select {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 15px;
+    padding: 12px 14px;
+    outline: none;
+    transition: border-color 0.2s;
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  .form-input:focus, .form-select:focus { border-color: var(--blue); }
+  .form-select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%238e8e93' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; padding-right: 36px; }
+  .form-select option { background: #111; }
+  .modal-date-preview {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--blue);
+    padding: 8px 0 0;
+    min-height: 20px;
+  }
+  .btn-primary {
+    width: 100%;
+    background: var(--blue);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius);
+    font-family: var(--sans);
+    font-size: 16px;
+    font-weight: 600;
+    padding: 16px;
+    cursor: pointer;
+    margin-top: 6px;
+    transition: opacity 0.2s, transform 0.1s;
+    letter-spacing: 0.02em;
+  }
+  .btn-primary:active { opacity: 0.8; transform: scale(0.98); }
+
+  /* ── ANALYTICS TAB ── */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    padding: 16px;
+  }
+  .stat-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    text-align: center;
+  }
+  .stat-num {
+    font-family: var(--mono);
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+  .stat-num.blue { color: var(--blue); }
+  .stat-num.green { color: var(--green); }
+  .stat-num.red { color: var(--red); }
+  .stat-num.yellow { color: var(--yellow); }
+  .stat-label {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    color: var(--text2);
+    text-transform: uppercase;
+  }
+  .chart-wrap {
+    padding: 0 16px 16px;
+    position: relative;
+  }
+  .chart-container {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    max-height: 260px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .chart-container canvas { max-width: 220px !important; max-height: 220px !important; }
+  .late-list { padding: 0 12px 20px; display: flex; flex-direction: column; gap: 6px; }
+  .late-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 12px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .late-title { font-size: 13px; font-weight: 500; color: var(--text); }
+  .late-subj { font-family: var(--mono); font-size: 9px; color: var(--text2); margin-top: 2px; }
+  .late-badge {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--red);
+    background: rgba(255,69,58,0.12);
+    padding: 4px 10px;
+    border-radius: 10px;
+    white-space: nowrap;
+  }
+
+  /* ── TIMETABLE SETUP ── */
+  .setup-grid {
+    padding: 0 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .setup-day-card {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .setup-day-header {
+    background: var(--surface3);
+    padding: 10px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .setup-day-name {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: var(--blue);
+    text-transform: uppercase;
+  }
+  .setup-day-body { padding: 10px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .setup-period-row { display: flex; gap: 8px; align-items: center; }
+  .setup-period-num {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text3);
+    width: 16px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+  .setup-input {
+    flex: 1;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 13px;
+    padding: 7px 10px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .setup-input:focus { border-color: var(--blue); }
+  .setup-input::placeholder { color: var(--text3); font-size: 12px; }
+  .save-timetable-btn {
+    margin: 0 12px;
+    background: var(--blue);
+    color: #fff;
+    border: none;
+    border-radius: var(--radius);
+    font-family: var(--sans);
+    font-size: 15px;
+    font-weight: 600;
+    padding: 14px;
+    cursor: pointer;
+    width: calc(100% - 24px);
+    transition: opacity 0.2s;
+    letter-spacing: 0.02em;
+  }
+  .save-timetable-btn:active { opacity: 0.8; }
+
+  /* ── TOAST ── */
+  .toast {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: var(--surface3);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    padding: 10px 18px;
+    border-radius: 20px;
+    z-index: 200;
+    opacity: 0;
+    transition: opacity 0.3s, transform 0.3s;
+    pointer-events: none;
+    white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width: 0; height: 0; }
+
+  /* Completion rate bar */
+  .completion-bar-wrap {
+    padding: 0 16px 14px;
+  }
+  .completion-bar-bg {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+  }
+  .completion-bar-label {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .completion-bar-label span {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--text2);
+    letter-spacing: 0.08em;
+  }
+  .completion-bar-label strong {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--green);
+  }
+  .bar-track {
+    background: var(--surface3);
+    border-radius: 4px;
+    height: 8px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--blue), var(--green));
+    border-radius: 4px;
+    transition: width 0.6s ease;
+    width: 0%;
+  }
+</style>
+</head>
+<body>
+
+<div id="app">
+  <header>
+    <span class="app-title">HW//TRACKER</span>
+    <span class="date-pill" id="header-date"></span>
+  </header>
+
+  <div class="tab-bar">
+    <button class="tab-btn active" onclick="switchTab('timetable',this)">
+      <span class="tab-icon">⊞</span>
+      <span>Timetable</span>
+    </button>
+    <button class="tab-btn" onclick="switchTab('homework',this)">
+      <span class="tab-icon">✎</span>
+      <span>Homework</span>
+      <span class="tab-badge" id="hw-badge"></span>
+    </button>
+    <button class="tab-btn" onclick="switchTab('analytics',this)">
+      <span class="tab-icon">◈</span>
+      <span>Analytics</span>
+    </button>
+    <button class="tab-btn" onclick="switchTab('setup',this)">
+      <span class="tab-icon">⊙</span>
+      <span>Setup</span>
+    </button>
+  </div>
+
+  <div class="content">
+
+    <!-- TIMETABLE TAB -->
+    <div class="tab-panel active" id="tab-timetable">
+      <div class="timetable-wrap">
+        <div class="timetable-scroll">
+          <table class="timetable" id="main-timetable"></table>
+        </div>
+      </div>
+      <p class="timetable-hint">← scroll · tap cell to add homework →</p>
+      <div class="section-label">DUE SOON</div>
+      <div class="hw-list" id="due-soon-list"></div>
+    </div>
+
+    <!-- HOMEWORK TAB -->
+    <div class="tab-panel" id="tab-homework">
+      <div class="section-label">ALL TASKS</div>
+      <div class="hw-list" id="all-hw-list"></div>
+    </div>
+
+    <!-- ANALYTICS TAB -->
+    <div class="tab-panel" id="tab-analytics">
+      <div class="stats-grid" id="stats-grid"></div>
+      <div class="completion-bar-wrap">
+        <div class="completion-bar-bg">
+          <div class="completion-bar-label">
+            <span>ON-TIME RATE</span>
+            <strong id="ontime-pct">0%</strong>
+          </div>
+          <div class="bar-track"><div class="bar-fill" id="ontime-bar"></div></div>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <div class="chart-container"><canvas id="pieChart"></canvas></div>
+      </div>
+      <div class="section-label">LATE SUBMISSIONS</div>
+      <div class="late-list" id="late-list"></div>
+    </div>
+
+    <!-- SETUP TAB -->
+    <div class="tab-panel" id="tab-setup">
+      <div class="section-label">CONFIGURE TIMETABLE</div>
+      <div class="setup-grid" id="setup-grid"></div>
+      <div style="height:14px"></div>
+      <button class="save-timetable-btn" onclick="saveTimetable()">Save Timetable</button>
+      <div style="height:20px"></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ADD HOMEWORK MODAL -->
+<div class="modal-overlay" id="hw-modal" onclick="closeModalOnBg(event)">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">ADD HOMEWORK</div>
+    <div class="modal-subtitle" id="modal-subject-name">Subject</div>
+    <div class="form-group">
+      <label class="form-label">Task Description</label>
+      <input type="text" class="form-input" id="hw-desc" placeholder="e.g. Read chapter 5…" autocomplete="off">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Due Date</label>
+      <select class="form-select" id="due-select" onchange="updateDuePreview()">
+        <option value="tomorrow">Tomorrow</option>
+        <option value="next-class">Next Subject Class</option>
+        <option value="custom">Pick a Date…</option>
+      </select>
+    </div>
+    <div class="form-group" id="custom-date-group" style="display:none">
+      <input type="date" class="form-input" id="custom-date">
+    </div>
+    <div class="modal-date-preview" id="due-preview"></div>
+    <button class="btn-primary" onclick="saveHomework()">Add Homework</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ─────────────────────────────────────────────
+// DATA
+// ─────────────────────────────────────────────
+const DAYS = ['MON','TUE','WED','THU','FRI'];
+const PERIODS = 9;
+
+let timetable = JSON.parse(localStorage.getItem('hw_timetable') || 'null') || buildDefaultTimetable();
+let homeworks = JSON.parse(localStorage.getItem('hw_items') || '[]');
+
+let modalCtx = { day: 0, period: 0, subject: '' };
+let pieChartInstance = null;
+
+function buildDefaultTimetable() {
+  const tt = {};
+  DAYS.forEach(d => { tt[d] = Array(PERIODS).fill(''); });
+  return tt;
+}
+
+function saveTimetable() {
+  // Read from setup inputs
+  DAYS.forEach(d => {
+    for (let p = 0; p < PERIODS; p++) {
+      const inp = document.getElementById(`setup-${d}-${p}`);
+      if (inp) timetable[d][p] = inp.value.trim();
+    }
+  });
+  localStorage.setItem('hw_timetable', JSON.stringify(timetable));
+  renderTimetable();
+  renderDueSoon();
+  renderAllHw();
+  showToast('✓ Timetable saved');
+}
+
+function saveData() {
+  localStorage.setItem('hw_items', JSON.stringify(homeworks));
+}
+
+// ─────────────────────────────────────────────
+// DATE HELPERS
+// ─────────────────────────────────────────────
+function today() {
+  const d = new Date();
+  d.setHours(0,0,0,0);
+  return d;
+}
+
+function daysFromToday(dateStr) {
+  const due = new Date(dateStr);
+  due.setHours(0,0,0,0);
+  const t = today();
+  return Math.round((due - t) / (1000*60*60*24));
+}
+
+function statusFromDays(days, done) {
+  if (done) return 'done';
+  if (days >= 3) return 'green';
+  if (days === 2) return 'yellow';
+  return 'red';
+}
+
+function formatDate(dateStr) {
+  const d = new Date(dateStr);
+  const days = daysFromToday(dateStr);
+  if (days === 0) return 'Today';
+  if (days === 1) return 'Tomorrow';
+  if (days < 0) return `${Math.abs(days)}d overdue`;
+  return d.toLocaleDateString('en-IN', { weekday:'short', month:'short', day:'numeric' });
+}
+
+function todayDayIndex() {
+  // 0=Mon ... 4=Fri, -1=weekend
+  const d = new Date().getDay(); // 0=Sun,1=Mon...6=Sat
+  if (d === 0 || d === 6) return -1;
+  return d - 1;
+}
+
+function tomorrowDateStr() {
+  const t = new Date(); t.setDate(t.getDate()+1);
+  return t.toISOString().split('T')[0];
+}
+
+function nextClassDate(subject) {
+  // Find next occurrence of subject in timetable from tomorrow
+  const now = new Date();
+  for (let offset = 1; offset <= 14; offset++) {
+    const d = new Date(now);
+    d.setDate(d.getDate() + offset);
+    const dow = d.getDay();
+    if (dow === 0 || dow === 6) continue;
+    const dayName = DAYS[dow - 1];
+    if (timetable[dayName] && timetable[dayName].some(s => s.toLowerCase() === subject.toLowerCase())) {
+      return d.toISOString().split('T')[0];
+    }
+  }
+  return tomorrowDateStr();
+}
+
+// ─────────────────────────────────────────────
+// HEADER DATE
+// ─────────────────────────────────────────────
+function renderHeader() {
+  const d = new Date();
+  const s = d.toLocaleDateString('en-IN', { weekday:'short', month:'short', day:'numeric' });
+  document.getElementById('header-date').textContent = s.toUpperCase();
+}
+
+// ─────────────────────────────────────────────
+// TIMETABLE RENDER
+// ─────────────────────────────────────────────
+function renderTimetable() {
+  const table = document.getElementById('main-timetable');
+  const todayIdx = todayDayIndex();
+
+  let html = '<thead><tr><th></th>';
+  DAYS.forEach((d, i) => {
+    html += `<th class="${i===todayIdx?'today-col':''}">${d}</th>`;
+  });
+  html += '</tr></thead><tbody>';
+
+  for (let p = 0; p < PERIODS; p++) {
+    html += `<tr><td class="period-num">${p+1}</td>`;
+    DAYS.forEach((d, di) => {
+      const subj = timetable[d][p] || '';
+      const dots = getCellDots(d, p, subj);
+      const todayCls = di===todayIdx ? 'today-col' : '';
+      html += `<td class="subject-cell ${todayCls}" onclick="openModal(${di},${p},'${subj.replace(/'/g,"\\'")}')">
+        <div class="cell-subject">${subj || '—'}</div>
+        ${dots}
+      </td>`;
+    });
+    html += '</tr>';
+  }
+  html += '</tbody>';
+  table.innerHTML = html;
+}
+
+function getCellDots(day, period, subject) {
+  if (!subject) return '';
+  const pending = homeworks.filter(h =>
+    !h.done &&
+    h.subject.toLowerCase() === subject.toLowerCase()
+  );
+  if (!pending.length) return '';
+  const dots = pending.slice(0,3).map(h => {
+    const cls = statusFromDays(daysFromToday(h.dueDate), false);
+    return `<span class="cell-dot ${cls}"></span>`;
+  }).join('');
+  return `<div style="display:flex;justify-content:center;gap:2px;margin-top:3px">${dots}</div>`;
+}
+
+// ─────────────────────────────────────────────
+// MODAL
+// ─────────────────────────────────────────────
+function openModal(dayIdx, period, subject) {
+  modalCtx = { dayIdx, period, subject };
+  document.getElementById('modal-subject-name').textContent = subject || `${DAYS[dayIdx]} · P${period+1}`;
+  document.getElementById('hw-desc').value = '';
+  document.getElementById('due-select').value = 'tomorrow';
+  document.getElementById('custom-date-group').style.display = 'none';
+  updateDuePreview();
+  document.getElementById('hw-modal').classList.add('open');
+  setTimeout(() => document.getElementById('hw-desc').focus(), 400);
+}
+
+function closeModal() {
+  document.getElementById('hw-modal').classList.remove('open');
+}
+
+function closeModalOnBg(e) {
+  if (e.target === document.getElementById('hw-modal')) closeModal();
+}
+
+function updateDuePreview() {
+  const sel = document.getElementById('due-select').value;
+  const prev = document.getElementById('due-preview');
+  const customGrp = document.getElementById('custom-date-group');
+  if (sel === 'tomorrow') {
+    customGrp.style.display = 'none';
+    prev.textContent = '→ ' + formatDate(tomorrowDateStr());
+  } else if (sel === 'next-class') {
+    customGrp.style.display = 'none';
+    const subj = modalCtx.subject;
+    if (subj) {
+      const nd = nextClassDate(subj);
+      prev.textContent = '→ ' + formatDate(nd) + ' (next class)';
+    } else {
+      prev.textContent = '→ Next occurrence of this subject';
+    }
+  } else {
+    customGrp.style.display = 'block';
+    prev.textContent = '';
+  }
+}
+
+function resolveDate() {
+  const sel = document.getElementById('due-select').value;
+  if (sel === 'tomorrow') return tomorrowDateStr();
+  if (sel === 'next-class') return nextClassDate(modalCtx.subject);
+  const cv = document.getElementById('custom-date').value;
+  return cv || tomorrowDateStr();
+}
+
+function saveHomework() {
+  const desc = document.getElementById('hw-desc').value.trim();
+  if (!desc) { showToast('Enter a task description'); return; }
+  const dueDate = resolveDate();
+  const hw = {
+    id: Date.now(),
+    subject: modalCtx.subject || `${DAYS[modalCtx.dayIdx]} P${modalCtx.period+1}`,
+    desc,
+    dueDate,
+    done: false,
+    completedDate: null,
+    doneOnTime: null
+  };
+  homeworks.push(hw);
+  saveData();
+  closeModal();
+  renderAll();
+  showToast('✓ Homework added');
+}
+
+// ─────────────────────────────────────────────
+// HW CARD RENDER
+// ─────────────────────────────────────────────
+function hwCardHTML(hw) {
+  const days = daysFromToday(hw.dueDate);
+  const status = statusFromDays(days, hw.done);
+  const pillMap = { green:'green', yellow:'yellow', red:'red', done:'done' };
+  const pillLabel = hw.done ? 'DONE' : (days<0 ? 'OVERDUE' : (days===0?'TODAY': days===1?'TOMORROW': `${days}D LEFT`));
+
+  return `<div class="hw-card status-${status} ${hw.done?'done':''}" id="hwcard-${hw.id}">
+    <div class="hw-check ${hw.done?'checked':''}" onclick="toggleDone(${hw.id})">
+      <span class="check-icon">✓</span>
+    </div>
+    <div class="hw-body">
+      <div class="hw-subject">${hw.subject}</div>
+      <div class="hw-title">${hw.desc}</div>
+      <div class="hw-meta">
+        <span class="hw-due">${formatDate(hw.dueDate)}</span>
+        <span class="hw-status-pill ${pillMap[status]}">${pillLabel}</span>
+      </div>
+    </div>
+    <div class="hw-actions">
+      <button class="hw-del-btn" onclick="deleteHw(${hw.id})">✕</button>
+    </div>
+  </div>`;
+}
+
+function toggleDone(id) {
+  const hw = homeworks.find(h => h.id === id);
+  if (!hw) return;
+  hw.done = !hw.done;
+  if (hw.done) {
+    hw.completedDate = new Date().toISOString().split('T')[0];
+    hw.doneOnTime = daysFromToday(hw.dueDate) >= 0;
+  } else {
+    hw.completedDate = null;
+    hw.doneOnTime = null;
+  }
+  saveData();
+  renderAll();
+}
+
+function deleteHw(id) {
+  homeworks = homeworks.filter(h => h.id !== id);
+  saveData();
+  renderAll();
+  showToast('Removed');
+}
+
+// ─────────────────────────────────────────────
+// RENDER LISTS
+// ─────────────────────────────────────────────
+function renderDueSoon() {
+  const container = document.getElementById('due-soon-list');
+  const pending = homeworks
+    .filter(h => !h.done)
+    .sort((a,b) => new Date(a.dueDate)-new Date(b.dueDate))
+    .slice(0,5);
+  if (!pending.length) {
+    container.innerHTML = '<div class="hw-empty">NO PENDING TASKS</div>';
+  } else {
+    container.innerHTML = pending.map(hwCardHTML).join('');
+  }
+  // badge
+  const overdueToday = homeworks.filter(h => !h.done && daysFromToday(h.dueDate) <= 0).length;
+  const badge = document.getElementById('hw-badge');
+  badge.textContent = overdueToday > 0 ? overdueToday : '';
+}
+
+function renderAllHw() {
+  const container = document.getElementById('all-hw-list');
+  const pending = homeworks.filter(h => !h.done).sort((a,b) => new Date(a.dueDate)-new Date(b.dueDate));
+  const done = homeworks.filter(h => h.done).sort((a,b) => new Date(b.completedDate)-new Date(a.completedDate));
+
+  let html = '';
+  if (!pending.length && !done.length) {
+    html = '<div class="hw-empty">NO HOMEWORK YET<br>TAP A CELL TO ADD</div>';
+  } else {
+    if (pending.length) html += pending.map(hwCardHTML).join('');
+    if (done.length) {
+      html += `<div class="section-label" style="padding-top:12px">COMPLETED</div>`;
+      html += done.map(hwCardHTML).join('');
+    }
+  }
+  container.innerHTML = html;
+}
+
+// ─────────────────────────────────────────────
+// ANALYTICS
+// ─────────────────────────────────────────────
+function renderAnalytics() {
+  const done = homeworks.filter(h => h.done);
+  const onTime = done.filter(h => h.doneOnTime).length;
+  const late = done.filter(h => !h.doneOnTime);
+  const total = homeworks.length;
+  const pending = homeworks.filter(h => !h.done).length;
+
+  // Stats grid
+  document.getElementById('stats-grid').innerHTML = `
+    <div class="stat-card">
+      <div class="stat-num blue">${total}</div>
+      <div class="stat-label">TOTAL</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num yellow">${pending}</div>
+      <div class="stat-label">PENDING</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num green">${onTime}</div>
+      <div class="stat-label">ON-TIME</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num red">${late.length}</div>
+      <div class="stat-label">LATE</div>
+    </div>
+  `;
+
+  // Completion bar
+  const pct = done.length > 0 ? Math.round((onTime / done.length) * 100) : 0;
+  document.getElementById('ontime-pct').textContent = pct + '%';
+  document.getElementById('ontime-bar').style.width = pct + '%';
+
+  // Pie chart
+  if (pieChartInstance) { pieChartInstance.destroy(); pieChartInstance = null; }
+  const ctx = document.getElementById('pieChart').getContext('2d');
+  if (done.length > 0) {
+    pieChartInstance = new Chart(ctx, {
+      type: 'doughnut',
+      data: {
+        labels: ['On Time', 'Late'],
+        datasets: [{
+          data: [onTime, late.length],
+          backgroundColor: ['rgba(48,209,88,0.85)', 'rgba(255,69,58,0.85)'],
+          borderColor: ['#000','#000'],
+          borderWidth: 3,
+          hoverOffset: 6
+        }]
+      },
+      options: {
+        responsive: true,
+        cutout: '65%',
+        plugins: {
+          legend: {
+            position: 'bottom',
+            labels: {
+              color: '#8e8e93',
+              font: { family: "'Space Mono', monospace", size: 10 },
+              padding: 14
+            }
+          }
+        }
+      }
+    });
+  } else {
+    ctx.clearRect(0,0,300,300);
+    ctx.fillStyle = '#3a3a3c';
+    ctx.font = "11px 'Space Mono'";
+    ctx.textAlign = 'center';
+    ctx.fillText('NO DATA YET', 110, 110);
+  }
+
+  // Late list
+  const lateContainer = document.getElementById('late-list');
+  if (!late.length) {
+    lateContainer.innerHTML = '<div class="hw-empty">NO LATE SUBMISSIONS 🎉</div>';
+  } else {
+    lateContainer.innerHTML = late.map(h => {
+      const daysLate = Math.abs(Math.min(0, daysFromToday(h.dueDate)));
+      const completedFormatted = h.completedDate
+        ? new Date(h.completedDate).toLocaleDateString('en-IN',{month:'short',day:'numeric'})
+        : '—';
+      return `<div class="late-card">
+        <div>
+          <div class="late-title">${h.desc}</div>
+          <div class="late-subj">${h.subject} · completed ${completedFormatted}</div>
+        </div>
+        <div class="late-badge">+${daysLate}d late</div>
+      </div>`;
+    }).join('');
+  }
+}
+
+// ─────────────────────────────────────────────
+// SETUP TAB
+// ─────────────────────────────────────────────
+function renderSetup() {
+  const container = document.getElementById('setup-grid');
+  let html = '';
+  DAYS.forEach(d => {
+    html += `<div class="setup-day-card">
+      <div class="setup-day-header">
+        <span class="setup-day-name">${d}</span>
+      </div>
+      <div class="setup-day-body">`;
+    for (let p = 0; p < PERIODS; p++) {
+      const val = (timetable[d] && timetable[d][p]) || '';
+      html += `<div class="setup-period-row">
+        <span class="setup-period-num">${p+1}</span>
+        <input type="text" class="setup-input" id="setup-${d}-${p}" value="${val}" placeholder="Period ${p+1} subject" autocomplete="off">
+      </div>`;
+    }
+    html += `</div></div>`;
+  });
+  container.innerHTML = html;
+}
+
+// ─────────────────────────────────────────────
+// TABS
+// ─────────────────────────────────────────────
+function switchTab(name, btn) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('tab-'+name).classList.add('active');
+  if (name === 'analytics') renderAnalytics();
+  if (name === 'setup') renderSetup();
+  if (name === 'timetable') { renderTimetable(); renderDueSoon(); }
+  if (name === 'homework') renderAllHw();
+}
+
+// ─────────────────────────────────────────────
+// TOAST
+// ─────────────────────────────────────────────
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// ─────────────────────────────────────────────
+// INIT
+// ─────────────────────────────────────────────
+function renderAll() {
+  renderTimetable();
+  renderDueSoon();
+  renderAllHw();
+}
+
+// Set today's date min for custom date picker
+const todayStr = new Date().toISOString().split('T')[0];
+document.getElementById('custom-date').min = todayStr;
+document.getElementById('custom-date').value = tomorrowDateStr();
+
+renderHeader();
+renderAll();
+</script>
+</body>
+</html>
